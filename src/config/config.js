@@ -11,20 +11,33 @@ const requiredEnvVars = ['MONGODB_URI', 'JWT_SECRET'];
 // Se llama al arrancar el servidor (server.js). Si falta algo crítico, el servidor no inicia
 // y el motivo queda registrado como fatal en el logger.
 export function validateConfig() {
-    const missing = requiredEnvVars.filter((envVar) => !process.env[envVar]);
+    const problems = [];
 
+    const missing = requiredEnvVars.filter((envVar) => !process.env[envVar]);
     if (missing.length > 0) {
-        throw new Error(
-            `Falta configurar la variable de entorno: ${missing.join(', ')}\n` +
-            `Revisá el archivo .env (copiado desde .env.example)`
-        );
+        problems.push(`Falta configurar la variable de entorno: ${missing.join(', ')}`);
+    }
+
+    // un NODE_ENV mal escrito (ej. "prod") dejaría la app en modo no productivo
+    const validEnvs = Object.values(NODE_ENVS);
+    if (process.env.NODE_ENV && !validEnvs.includes(process.env.NODE_ENV)) {
+        problems.push(`NODE_ENV inválido ("${process.env.NODE_ENV}"). Valores permitidos: ${validEnvs.join(', ')}`);
+    }
+
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        problems.push('PORT debe ser un número entero entre 1 y 65535');
+    }
+
+    if (problems.length > 0) {
+        throw new Error(`${problems.join('; ')}\nRevisá el archivo .env (copiado desde .env.example)`);
     }
 }
 
 const nodeEnv = process.env.NODE_ENV || NODE_ENVS.DEVELOPMENT;
+const port = Number(process.env.PORT || 8080);
 
 const config = {
-    port: parseInt(process.env.PORT, 10) || 8080,
+    port,
     mongoUri: process.env.MONGODB_URI,
     jwtSecret: process.env.JWT_SECRET,
     nodeEnv,
