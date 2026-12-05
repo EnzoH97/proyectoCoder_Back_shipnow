@@ -1,10 +1,19 @@
 import Order from '../models/order.model.js';
 
 class OrdersRepository {
-    async findAll(filter = {}) {
-        return Order.find(filter)
-        .populate('customer', 'firstName lastName email')
-        .populate('delivery');
+    
+    async findAll(filter = {}, { skip = 0, limit = 10 } = {}) {
+        const [data, total] = await Promise.all([
+            Order.find(filter)
+                .populate('customer', 'firstName lastName email')
+                .populate('delivery')
+                .sort({ _id: -1 })
+                .skip(skip)
+                .limit(limit),
+            Order.countDocuments(filter)
+        ]);
+
+        return { data, total };
     }
 
     async findById(id) {

@@ -4,11 +4,22 @@ import usersRepo from '../repositories/users.repo.js';
 import AppError, { ErrorDictionary } from '../utils/errors.js';
 import logger from '../utils/logger.js';
 import { storeUploadedFile, removeFile } from '../utils/fileStorage.js';
+import { buildPagination } from '../utils/pagination.js';
 import { USER_ROLES, DELIVERY_STATUS, DELIVERY_PRIORITY, DOCUMENT_TYPES, UPLOAD_FIELDS } from '../constants/constants.js';
 
 class DeliveriesService {
-    async findAll(filter = {}) {
-        return deliveriesRepo.findAll(filter);
+
+    async findAll(filter = {}, pagination) {
+        const { data, total } = await deliveriesRepo.findAll(filter, pagination);
+
+        return {
+            data,
+            pagination: buildPagination(
+                pagination.page,
+                pagination.limit,
+                total
+            )
+        };
     }
     
     async findById(id) {

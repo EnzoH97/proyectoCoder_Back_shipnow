@@ -3,11 +3,21 @@ import AppError, { ErrorDictionary } from '../utils/errors.js';
 import logger from '../utils/logger.js';
 import { storeUploadedFile, removeFile } from '../utils/fileStorage.js';
 import { USER_ROLES, DOCUMENT_TYPES, USER_DOCUMENT_TYPES, UPLOAD_FIELDS  } from '../constants/constants.js';
+import { buildPagination } from '../utils/pagination.js';
 
 class UsersService {
 	
-	async findAll() {
-		return usersRepo.findAll();
+	async findAll(pagination) {
+		const { data, total } = await usersRepo.findAll({}, pagination);
+
+		return {
+			data,
+			pagination: buildPagination(
+				pagination.page,
+				pagination.limit,
+				total
+			)
+		};
 	}
 	
 	async findById(id) {

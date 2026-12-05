@@ -1,8 +1,17 @@
 import User from '../models/user.model.js';
 
 class UsersRepository {
-    async findAll(filter = {}) {
-        return User.find(filter);
+
+    async findAll(filter = {}, { skip = 0, limit = 10 } = {}) {
+        const [data, total] = await Promise.all([
+            User.find(filter)
+                .sort({ _id: -1 })
+                .skip(skip)
+                .limit(limit),
+            User.countDocuments(filter)
+        ]);
+
+        return { data, total };
     }
 
     async findById(id) {

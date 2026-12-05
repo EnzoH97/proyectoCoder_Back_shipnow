@@ -1,10 +1,18 @@
 import usersService from '../services/users.service.js';
+import { getPagination } from '../utils/pagination.js';
 
 class UsersController {
+
     async findAll(req, res, next) {
         try {
-            const users = await usersService.findAll();
-            res.json({ status: 'success', payload: users });
+            const pagination = getPagination(req.query);
+            const result = await usersService.findAll(pagination);
+
+            res.json({
+                status: 'success',
+                payload: result.data,
+                pagination: result.pagination
+            });
         } catch (error) {
             next(error);
         }

@@ -267,7 +267,10 @@ class MocksService {
 
     // Pedidos nuevos para clientes que ya existen en la base. Entran como CREATED, igual que el alta real.
     async seedOrders(qty) {
-        const customers = await usersRepo.findAll({ role: USER_ROLES.CUSTOMER });
+        const { data: customers } = await usersRepo.findAll(
+            { role: USER_ROLES.CUSTOMER },
+            { skip: 0, limit: 100 }
+        );
         if (customers.length === 0) {
             throw new AppError(ErrorDictionary.NO_CUSTOMERS_FOR_MOCK);
         }
@@ -284,11 +287,20 @@ class MocksService {
     // Entregas para pedidos existentes que todavía no tienen una.
     // Actualiza el pedido (delivery + estado) para que ambos lados queden coherentes.
     async seedDeliveries(qty) {
-        const pendingOrders = await ordersRepo.findAll({ status: ORDER_STATUS.CREATED, delivery: null });
+        const { data: pendingOrders } = await ordersRepo.findAll(
+            {
+                status: ORDER_STATUS.CREATED,
+                delivery: null
+            },
+            { skip: 0, limit: qty }
+        );
         if (pendingOrders.length === 0) {
             throw new AppError(ErrorDictionary.NO_PENDING_ORDERS_FOR_MOCK);
         }
-        const drivers = await usersRepo.findAll({ role: USER_ROLES.DRIVER });
+        const { data: drivers } = await usersRepo.findAll(
+            { role: USER_ROLES.DRIVER },
+            { skip: 0, limit: 100 }
+        );
         if (drivers.length === 0) {
             throw new AppError(ErrorDictionary.NO_DRIVERS_FOR_MOCK);
         }

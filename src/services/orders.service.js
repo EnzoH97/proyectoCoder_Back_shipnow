@@ -4,6 +4,7 @@ import AppError, { ErrorDictionary } from '../utils/errors.js';
 import config from '../config/config.js';
 import logger from '../utils/logger.js';
 import { NODE_ENVS, ORDER_STATUS, DELIVERY_PRIORITY } from '../constants/constants.js';
+import { buildPagination } from '../utils/pagination.js';
 
 export function calculateShippingCost({ isProduction, shipmentValue, apiKey }) {
     
@@ -19,8 +20,18 @@ export function calculateShippingCost({ isProduction, shipmentValue, apiKey }) {
 }
 
 class OrdersService {
-    async findAll(filter = {}) {
-        return ordersRepo.findAll(filter);
+
+    async findAll(filter = {}, pagination) {
+        const { data, total } = await ordersRepo.findAll(filter, pagination);
+
+        return {
+            data,
+            pagination: buildPagination(
+                pagination.page,
+                pagination.limit,
+                total
+            )
+        };
     }
     
     async findById(id) {

@@ -2,11 +2,18 @@ import Delivery from '../models/delivery.model.js';
 
 class DeliveriesRepository {
 
-    async findAll(filter = {}) {
+    async findAll(filter = {}, { skip = 0, limit = 10 } = {}) {
+        const [data, total] = await Promise.all([
+            Delivery.find(filter)
+                .populate('order')
+                .populate('driver', 'firstName lastName email')
+                .sort({ _id: -1 })
+                .skip(skip)
+                .limit(limit),
+            Delivery.countDocuments(filter)
+        ]);
 
-        return Delivery.find(filter)
-        .populate('order')
-        .populate('driver', 'firstName lastName email');
+        return { data, total };
     }
 
     async findById(id) {
