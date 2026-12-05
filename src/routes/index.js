@@ -10,7 +10,10 @@ const router = Router();
 router.use('/users', usersRouter);
 router.use('/orders', ordersRouter);
 router.use('/deliveries', deliveriesRouter);
-router.use('/mocks', mocksRouter);
-router.use('/logger', loggerRouter);
+
+export const internalRouter = Router();
+
+internalRouter.use('/mocks', mocksRouter);
+internalRouter.use('/logger', loggerRouter);
 
 export default router;
