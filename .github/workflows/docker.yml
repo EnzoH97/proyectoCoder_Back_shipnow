@@ -1,0 +1,51 @@
+name: Docker build y prueba de la API
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir la imagen
+        run: docker build -t shipnow-api .
+
+      - name: Ejecutar el contenedor (modo producción)
+        run: |
+          docker run -d --name shipnow-api --network host \
+            -e NODE_ENV=production \
+            -e PORT=8080 \
+            -e MONGODB_URI=mongodb://localhost:27017/shipnow \
+            -e JWT_SECRET=secreto_solo_para_ci \
+            shipnow-api
+
+      - name: Esperar a que la API responda
+        run: |
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8080/api/health && exit 0
+            sleep 2
+          done
+          docker logs shipnow-api
+          exit 1
+
+      - name: Probar health check, Swagger y endpoint principal
+        run: |
+          curl -fs http://localhost:8080/api/health
+          curl -fsL -o /dev/null http://localhost:8080/api/docs
+          curl -fs "http://localhost:8080/api/users?page=1&limit=5"
+
+      - name: Verificar que los endpoints internos no existen en producción
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/logger/test)" = "404"
+
+      - name: Mostrar logs del contenedor si algo falló
+        if: failure()
+        run: docker logs shipnow-api
