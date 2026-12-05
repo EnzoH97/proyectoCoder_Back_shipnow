@@ -1015,3 +1015,8 @@ Los uploads en disco son una solución simple para este proyecto; en un desplieg
 | `/api/logger/test` | **No se monta (404)** | Es una herramienta de prueba que solo genera ruido en los logs. |
 | `/api/docs` y `/api/docs.json` | **Disponibles** | No ejecutan nada ni exponen datos, solo documentan la API. Se dejan abiertos para que quien consuma la API pueda verla. Swagger sigue listando los endpoints de mocks y logger, pero en producción responden 404. |
 | `/api/health` | **Disponible** | Lo necesita el `HEALTHCHECK` de Docker y no expone información sensible. |
+
+
+### Verificación del contenedor
+
+La imagen se construye y se prueba automáticamente en GitHub Actions (`.github/workflows/docker.yml`): en cada push construye la imagen, ejecuta el contenedor en modo producción con una MongoDB de prueba y verifica el health check, Swagger, `GET /api/users` y que `/api/logger/test` responda 404. El resultado se ve en la pestaña **Actions** del repositorio.
