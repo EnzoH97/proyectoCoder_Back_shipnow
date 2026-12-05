@@ -156,8 +156,8 @@ Copiá `.env.example` a `.env` y completá los valores. El archivo `.env` no se 
 | --- | --- | --- |
 | `MONGODB_URI` | Sí | URI de conexión, por ejemplo `mongodb://localhost:27017/shipnow` |
 | `JWT_SECRET` | Sí | Secreto de la aplicación |
-| `PORT` | No | Puerto del servidor (por defecto `8080`) |
-| `NODE_ENV` | No | `development`, `test` o `production` (por defecto `development`). `test` lo define `npm test` |
+| `PORT` | No | Puerto del servidor (por defecto `8080`). Se valida al iniciar |
+| `NODE_ENV` | No | `development`, `test` o `production` (por defecto `development`). Cualquier otro valor hace que la app no arranque. `test` lo define `npm test` |
 | `LOG_LEVEL` | No | Nivel mínimo de log: `fatal`, `error`, `warning`, `info`, `http` o `debug`. Si no se define: `debug` en `development` e `info` en `production` |
 | `UPLOADS_DIR` | No | Carpeta donde se guardan los archivos subidos (por defecto `uploads`). En test siempre se usa `uploads/test` |
 
@@ -174,7 +174,7 @@ Las respuestas exitosas tienen la forma `{ "status": "success", "payload": ... }
 | GET | `/api/health` | Estado del servidor |
 | GET | `/api/docs` | Documentación interactiva (Swagger UI) |
 | GET | `/api/docs.json` | Especificación OpenAPI en JSON (se puede importar en Postman) |
-| GET | `/api/logger/test` | Herramienta interna: genera un log de cada nivel para probar el logger (ver [8. Logging y monitoreo](#8-logging-y-monitoreo)) |
+| GET | `/api/logger/test` | Herramienta interna (**solo desarrollo y test**, en producción responde 404): genera un log de cada nivel para probar el logger (ver [8. Logging y monitoreo](#8-logging-y-monitoreo)) |
 
 ### Usuarios, pedidos y entregas
 
@@ -933,3 +933,85 @@ Se registran: la carga exitosa y el comprobante asociado a una entrega (`info`),
 ### Tests
 
 `tests/uploads.test.js` cubre la carga correcta de un documento y de un comprobante (archivo en disco y metadatos en la base), la licencia de conducir, el error cuando falta el archivo, el tipo de documento inválido, el tipo de archivo no permitido, el tamaño excedido, el campo inesperado y la entidad inexistente. Los archivos de prueba se crean en memoria y se guardan en `uploads/test`. `swagger.test.js` compara los errores documentados de estos endpoints con los reales.
+
+
+## 12. Producción y Docker
+
+### Variables de entorno por entorno
+
+| Entorno | Archivo | Cómo se carga |
+| --- | --- | --- |
+| Desarrollo | `.env` (copiado de `.env.example`) | `dotenv` al iniciar |
+| Testing | `.env.test` (copiado de `.env.test.example`) | `npm test` define `NODE_ENV=test` |
+| Producción | `.env.production` (copiado de `.env.production.example`) | `docker run --env-file .env.production` o variables del servicio donde se despliegue |
+
+Variables: `PORT`, `MONGODB_URI` (obligatoria), `NODE_ENV`, `JWT_SECRET` (obligatoria), `LOG_LEVEL` y `UPLOADS_DIR`. La API no usa servicios externos, por eso no hay variables con URLs externas. Al iniciar se validan `MONGODB_URI`, `JWT_SECRET`, `NODE_ENV` y `PORT`: si algo falta o es inválido, la app registra un log `fatal` con el motivo y termina sin arrancar.
+
+### Correr la API localmente
+
+```bash
+npm install
+cp .env.example .env   # completar MONGODB_URI y JWT_SECRET
+npm run dev            # o npm start
+```
+
+### Correr los tests
+
+```bash
+cp .env.test.example .env.test
+npm test
+```
+
+### Swagger y health check
+
+- Swagger UI: `http://localhost:8080/api/docs` (JSON en `/api/docs.json`).
+- Health check: `GET http://localhost:8080/api/health` devuelve `status`, `environment`, `uptime` y `timestamp`. No expone variables, URIs ni datos de la base.
+
+### Docker
+
+```bash
+# construir la imagen
+docker build -t shipnow-api .
+
+# ejecutar el contenedor (variables desde un archivo externo)
+docker run -d --name shipnow-api -p 8080:8080 --env-file .env.production shipnow-api
+
+# ver logs y estado
+docker logs shipnow-api
+docker ps   # la columna STATUS muestra (healthy) cuando la API responde
+```
+
+- **Puerto:** la API escucha en el `8080` (o el valor de `PORT`; si lo cambiás, ajustá también `-p`).
+- **Base de datos:** dentro del contenedor `localhost` no es tu máquina. Usá MongoDB Atlas o, para una Mongo local, `mongodb://host.docker.internal:27017/shipnow`.
+- **Probar:** `http://localhost:8080/api/health`, `http://localhost:8080/api/docs` y `http://localhost:8080/api/users`.
+- **Imagen:** parte de `node:22-alpine`, instala solo dependencias de producción (`npm ci --omit=dev`), copia únicamente `package*.json` y `src`, y corre con el usuario `node` (sin privilegios de administrador).
+
+### Archivos que no deben subirse al repo ni a la imagen
+
+`node_modules`, `.env`, `.env.test`, `.env.production`, `.git`, `logs/`, `uploads/` (salvo los `.gitkeep`), `coverage` y archivos temporales. El `.gitignore` cubre el repo y el `.dockerignore` cubre la imagen. Solo se versionan los `*.example`.
+
+### Logs y uploads
+
+- **Logs:** se escriben en `logs/` con rotación diaria y también por consola. En producción el nivel por defecto es `info` (`debug` y `http` no se registran). El health check se registra en `debug` para que las consultas periódicas de Docker no llenen los logs.
+- **Uploads:** se guardan en `uploads/` (subcarpetas `documents`, `licenses`, `proofs` y `tmp`), fuera del código versionado. En la base solo se guardan metadatos. Hay límite de tamaño y de tipos de archivo, con errores controlados.
+- **Persistencia:** el sistema de archivos de un contenedor se pierde al recrearlo. Para conservar uploads y logs se montan volúmenes:
+
+```bash
+docker run -d -p 8080:8080 --env-file .env.production \
+  -v shipnow-uploads:/app/uploads -v shipnow-logs:/app/logs shipnow-api
+```
+
+Los uploads en disco son una solución simple para este proyecto; en un despliegue real convendría un almacenamiento externo (por ejemplo un bucket de objetos).
+
+### Listados y performance
+
+`GET /api/users`, `/api/orders` y `/api/deliveries` están paginados con `page` (por defecto 1) y `limit` (por defecto 10, máximo 100) y devuelven los metadatos `page`, `limit`, `total` y `totalPages`. Nunca devuelven la colección completa.
+
+### Criterio sobre los endpoints internos en producción
+
+| Endpoint | En producción | Motivo |
+| --- | --- | --- |
+| `/api/mocks/*` | **No se monta (404)** | Puede insertar datos falsos en la base real con `POST /api/mocks/seed`. |
+| `/api/logger/test` | **No se monta (404)** | Es una herramienta de prueba que solo genera ruido en los logs. |
+| `/api/docs` y `/api/docs.json` | **Disponibles** | No ejecutan nada ni exponen datos, solo documentan la API. Se dejan abiertos para que quien consuma la API pueda verla. Swagger sigue listando los endpoints de mocks y logger, pero en producción responden 404. |
+| `/api/health` | **Disponible** | Lo necesita el `HEALTHCHECK` de Docker y no expone información sensible. |
