@@ -506,3 +506,40 @@ components:
                 type: boolean
                 description: true si el nivel activo lo registra; false si se descarta (por ejemplo debug y http en production)
                 example: true
+    HealthResponse:
+      type: object
+      description: Estado de la API (el health check no usa el formato success/error del resto de la API)
+      required:
+      - status
+      - environment
+      - database
+      - uptime
+      - timestamp
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+          - error
+          example: ok
+        environment:
+          type: string
+          enum:
+          - development
+          - test
+          - production
+          example: production
+        database:
+          type: string
+          enum:
+          - connected
+          - disconnected
+          example: connected
+        uptime:
+          type: number
+          description: Segundos desde que inició el proceso
+          example: 123.456
+        timestamp:
+          type: string
+          format: date-time
+          example: '2026-12-06T15:30:00.000Z'

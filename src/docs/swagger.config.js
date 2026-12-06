@@ -41,6 +41,7 @@ const swaggerOptions = {
             }
         ],
         tags: [
+            { name: 'Health', description: 'Estado de la API y de su conexión con MongoDB (lo usa el HEALTHCHECK de Docker)' },
             { name: 'Users', description: 'Gestión de usuarios (clientes, repartidores, tiendas y administradores) y carga de sus documentos' },
             { name: 'Orders', description: 'Gestión de pedidos' },
             { name: 'Deliveries', description: 'Gestión de entregas de los pedidos y carga de sus comprobantes' },

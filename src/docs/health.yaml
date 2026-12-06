@@ -1,0 +1,33 @@
+paths:
+  /api/health:
+    get:
+      tags:
+      - Health
+      summary: Verificar el estado de la API
+      description: 'Health check para monitoreo y para el HEALTHCHECK de Docker. Indica si la API está en pie y si tiene conexión con MongoDB. No expone variables de entorno, URIs ni datos de la base. Está disponible en todos los entornos, incluido production. Si MongoDB no está conectado responde 503.'
+      responses:
+        '200':
+          description: La API funciona y MongoDB está conectado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: ok
+                environment: production
+                database: connected
+                uptime: 123.456
+                timestamp: '2026-12-06T15:30:00.000Z'
+        '503':
+          description: La API está en pie pero no tiene conexión con MongoDB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: error
+                environment: production
+                database: disconnected
+                uptime: 123.456
+                timestamp: '2026-12-06T15:30:00.000Z'
+                

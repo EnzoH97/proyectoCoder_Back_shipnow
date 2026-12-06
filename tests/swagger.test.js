@@ -18,7 +18,7 @@ import {
     removeUploads
 } from './helpers/index.js';
 
-// Los 24 endpoints documentados (src/docs/*.yaml): los 22 del Módulo 5 y los 2 de carga de archivos del Módulo 7
+// Los 25 endpoints documentados (src/docs/*.yaml): los 22 del Módulo 5, los 2 de carga de archivos del Módulo 7 y el health check del Módulo 8
 const DOCUMENTED_OPERATIONS = [
     ['get', '/api/users'], ['post', '/api/users'],
     ['get', '/api/users/{id}'], ['put', '/api/users/{id}'], ['delete', '/api/users/{id}'],
@@ -29,7 +29,8 @@ const DOCUMENTED_OPERATIONS = [
     ['get', '/api/mocks/users'], ['get', '/api/mocks/drivers'], ['get', '/api/mocks/orders'],
     ['get', '/api/mocks/deliveries'], ['get', '/api/mocks/dataset'], ['post', '/api/mocks/seed'],
     ['get', '/api/logger/test'],
-    ['post', '/api/users/{id}/documents'], ['post', '/api/deliveries/{id}/proofs']
+    ['post', '/api/users/{id}/documents'], ['post', '/api/deliveries/{id}/proofs'],
+    ['get', '/api/health']
 ];
 
 describe('Swagger (/api/docs)', () => {
@@ -65,10 +66,10 @@ describe('Swagger (/api/docs)', () => {
             expect(spec).to.include.all.keys('openapi', 'info', 'servers', 'tags', 'paths', 'components');
             expect(spec.openapi).to.match(/^3\./);
             expect(spec.info).to.include({ title: 'ShipNow API', version: '1.0.0' });
-            expect(spec.tags.map((tag) => tag.name)).to.have.members(['Users', 'Orders', 'Deliveries', 'Mocks', 'Logger']);
+            expect(spec.tags.map((tag) => tag.name)).to.have.members(['Health', 'Users', 'Orders', 'Deliveries', 'Mocks', 'Logger']);
         });
 
-        it('documenta los 24 endpoints, cada uno con su tag y una respuesta exitosa', () => {
+        it('documenta los 25 endpoints, cada uno con su tag y una respuesta exitosa', () => {
             DOCUMENTED_OPERATIONS.forEach(([method, path]) => {
                 const operation = spec.paths?.[path]?.[method];
                 expect(operation, `${method.toUpperCase()} ${path} está documentado`).to.be.an('object');
@@ -76,6 +77,16 @@ describe('Swagger (/api/docs)', () => {
                 const successCodes = Object.keys(operation.responses).filter((code) => code.startsWith('2'));
                 expect(successCodes, `${method.toUpperCase()} ${path} documenta una respuesta 2xx`).to.not.be.empty;
             });
+        });
+
+        it('GET /api/health: el 200 documentado tiene las mismas claves que la respuesta real', async () => {
+            const documented = spec.paths['/api/health'].get.responses['200'].content['application/json'].example;
+
+            const response = await request(app).get('/api/health');
+
+            expect(response.status).to.equal(200);
+            expect(Object.keys(response.body)).to.have.members(Object.keys(documented));
+            expect(spec.paths['/api/health'].get.responses).to.have.property('503');
         });
 
         it('define el schema de error uniforme con status, code, message y details', () => {
