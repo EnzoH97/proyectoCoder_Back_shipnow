@@ -1025,3 +1025,9 @@ Los uploads en disco son una solución simple para este proyecto; en un desplieg
 ### Verificación del contenedor
 
 La imagen se construye y se prueba automáticamente en GitHub Actions (`.github/workflows/docker.yml`): en cada push construye la imagen, ejecuta el contenedor en modo producción con una MongoDB de prueba y verifica el health check, Swagger, `GET /api/users` y que `/api/logger/test` responda 404. El resultado se ve en la pestaña **Actions** del repositorio.
+
+### Verificación realizada
+
+- **Tests:** se instalaron las dependencias desde cero con `npm ci` (incluye las devDependencies: mocha, chai, supertest y cross-env) y se ejecutó `npm test`. Resultado: **169 tests pasando, 0 fallando**.
+- **Contenedor:** la imagen se construye y se prueba en GitHub Actions (workflow `Docker build y prueba de la API`), que ejecuta el contenedor en modo producción y verifica `/api/health` (con la base conectada), `/api/docs`, `GET /api/users` y que `/api/logger/test` responda 404. El workflow se ejecuta en cada push y quedó en verde. Se usó GitHub Actions porque el equipo de desarrollo no puede ejecutar Docker Desktop de forma local; los comandos `docker build` y `docker run --env-file .env.production` de la sección *Docker* son los mismos que ejecuta el workflow.
+- **Subida de archivos:** se probó desde Swagger UI (`/api/docs`) con `POST /api/users/{id}/documents`, que respondió `201`.
