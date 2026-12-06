@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import apiRouter, { internalRouter } from './routes/index.js';
@@ -35,9 +36,14 @@ app.get('/api/health', (req, res) => {
     // debug: Docker consulta este endpoint cada 30 s y no queremos llenar los logs
     logger.debug('api health endpoint');
 
-    res.json({
-        status: 'ok',
+    // 1 = conectado. Solo se informa el estado (connected/disconnected), nunca la URI ni datos de la base.
+    const databaseConnected = mongoose.connection.readyState === 1;
+
+    // sin conexión con MongoDB la API no puede atender pedidos: 503 para que Docker la marque como unhealthy
+    res.status(databaseConnected ? 200 : 503).json({
+        status: databaseConnected ? 'ok' : 'error',
         environment: config.nodeEnv,
+        database: databaseConnected ? 'connected' : 'disconnected',
         uptime: process.uptime(),
         timestamp: new Date().toISOString()
     });

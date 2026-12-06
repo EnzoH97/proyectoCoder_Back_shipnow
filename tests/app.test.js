@@ -1,12 +1,13 @@
 import { expect } from 'chai';
 import request from 'supertest';
+import mongoose from 'mongoose';
 import app from '../src/app.js';
 import { ErrorDictionary } from '../src/utils/errors.js';
 import { expectApiError } from './helpers/index.js';
 
 describe('App: endpoints generales', () => {
     describe('GET /api/health', () => {
-        it('responde 200 con status ok y un timestamp ISO válido', async () => {
+        it('responde 200 con status ok, base conectada y un timestamp ISO válido', async () => {
             const response = await request(app).get('/api/health');
 
             expect(response.status).to.equal(200);
@@ -16,14 +17,32 @@ describe('App: endpoints generales', () => {
                 'status',
                 'timestamp',
                 'environment',
+                'database',
                 'uptime'
             );
 
             expect(response.body.status).to.equal('ok');
+            expect(response.body.database).to.equal('connected');
             expect(new Date(response.body.timestamp).toISOString()).to.equal(response.body.timestamp);
             expect(response.body).to.have.property('environment');
             expect(response.body).to.have.property('uptime');
             expect(response.body.uptime).to.be.a('number');
+        });
+
+        it('responde 503 con status error y base desconectada si MongoDB no está conectado, sin exponer datos de la base', async () => {
+            // se simula la desconexión solo para este test (se restaura en el finally)
+            Object.defineProperty(mongoose.connection, 'readyState', { value: 0, configurable: true });
+            try {
+                const response = await request(app).get('/api/health');
+
+                expect(response.status).to.equal(503);
+                expect(response.body).to.have.all.keys('status', 'timestamp', 'environment', 'database', 'uptime');
+                expect(response.body.status).to.equal('error');
+                expect(response.body.database).to.equal('disconnected');
+                expect(JSON.stringify(response.body)).to.not.include('mongodb');
+            } finally {
+                delete mongoose.connection.readyState;
+            }
         });
     });
 
