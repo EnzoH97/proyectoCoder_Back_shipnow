@@ -171,7 +171,7 @@ Las respuestas exitosas tienen la forma `{ "status": "success", "payload": ... }
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| GET | `/api/health` | Estado del servidor |
+| GET | `/api/health` | Estado del servidor y de la conexión con MongoDB (`200` si todo está bien, `503` si la base no está conectada) |
 | GET | `/api/docs` | Documentación interactiva (Swagger UI) |
 | GET | `/api/docs.json` | Especificación OpenAPI en JSON (se puede importar en Postman) |
 | GET | `/api/logger/test` | Herramienta interna (**solo desarrollo y test**, en producción responde 404): genera un log de cada nivel para probar el logger (ver [8. Logging y monitoreo](#8-logging-y-monitoreo)) |
@@ -669,10 +669,11 @@ npm run dev
 
 ### Módulos documentados
 
-Los 24 endpoints están agrupados por tag:
+Los 25 endpoints están agrupados por tag:
 
 | Tag | Endpoints documentados |
 | --- | --- |
+| **Health** | `GET /api/health` (estado de la API y de la conexión con MongoDB; `200` o `503`) |
 | **Users** | `GET /api/users`, `POST /api/users`, `GET /api/users/{id}`, `PUT /api/users/{id}`, `DELETE /api/users/{id}`, `POST /api/users/{id}/documents` (multipart/form-data) |
 | **Orders** | `GET /api/orders`, `POST /api/orders`, `GET /api/orders/{id}`, `PUT /api/orders/{id}`, `DELETE /api/orders/{id}` |
 | **Deliveries** | `GET /api/deliveries`, `POST /api/deliveries`, `GET /api/deliveries/{id}`, `PUT /api/deliveries/{id}`, `DELETE /api/deliveries/{id}`, `POST /api/deliveries/{id}/proofs` (multipart/form-data) |
@@ -792,14 +793,14 @@ Con `NODE_ENV=test`, `src/config/config.js` carga el archivo **`.env.test`** en 
 
 | Archivo | Endpoints | Casos exitosos | Casos de error |
 | --- | --- | --- | --- |
-| `app.test.js` | `GET /api/health` y rutas inexistentes | Status `ok` y timestamp válido | `404 ROUTE_NOT_FOUND` (ruta inexistente, método no definido, recurso inexistente) |
+| `app.test.js` | `GET /api/health` y rutas inexistentes | Status `ok`, base conectada y timestamp válido | `503` con base desconectada (simulada) y `404 ROUTE_NOT_FOUND` (ruta inexistente, método no definido, recurso inexistente) |
 | `users.test.js` | `GET/POST /api/users`, `GET/PUT/DELETE /api/users/:id` | Listado, alta, consulta por id, actualización y baja | `VALIDATION_ERROR`, `EMAIL_ALREADY_EXISTS`, `ADMIN_CREATION_FORBIDDEN`, `INVALID_USER_ROLE`, `DUPLICATE_KEY`, `USER_NOT_FOUND`, `INVALID_ID`, `INVALID_JSON` |
 | `orders.test.js` | `GET/POST /api/orders`, `GET/PUT/DELETE /api/orders/:id` | Listado, alta con valores calculados, consulta por id, **actualización de cada estado**, baja | `ORDER_WITHOUT_ITEMS`, `INVALID_ORDER_ITEMS`, `VALIDATION_ERROR`, `INVALID_PRIORITY`, `CUSTOMER_NOT_FOUND`, `INVALID_ORDER_STATUS`, `ORDER_NOT_FOUND`, `INVALID_ID`, `INVALID_JSON` |
 | `deliveries.test.js` | `GET/POST /api/deliveries`, `GET/PUT/DELETE /api/deliveries/:id` | Listado, alta, consulta por id, **actualización de cada estado**, baja | `ORDER_NOT_FOUND`, `DRIVER_NOT_FOUND`, `USER_NOT_DRIVER`, `INVALID_DELIVERY_STATUS`, `INVALID_PRIORITY`, `DELIVERY_NOT_FOUND`, `INVALID_ID`, `INVALID_JSON` |
 | `mocks.test.js` | `GET /api/mocks/users`, `/drivers`, `/orders`, `/deliveries`, `/dataset` y `POST /api/mocks/seed` | Datos simulados válidos y coherentes, sin guardar en la base; seed de cada colección y de `all` | `QTY_NOT_INTEGER`, `QTY_NEGATIVE`, `QTY_OUT_OF_RANGE` (incluye `0`, `-5`, `abc`, `2.5` y `500`), `INVALID_MOCK_COLLECTION`, `NO_CUSTOMERS_FOR_MOCK`, `NO_PENDING_ORDERS_FOR_MOCK`, `NO_DRIVERS_FOR_MOCK` |
 | `logger.test.js` | `GET /api/logger/test` | Un mensaje por nivel y `registered` coherente con el nivel activo | `404 ROUTE_NOT_FOUND` ante un método o ruta no definidos |
 | `uploads.test.js` | `POST /api/users/:id/documents`, `POST /api/deliveries/:id/proofs` | Documento y comprobante cargados (archivo en disco + metadatos en la base), licencia de conducir, varios archivos, baja de la entidad con sus archivos | `FILE_REQUIRED`, `INVALID_DOCUMENT_TYPE`, `INVALID_FILE_TYPE`, `INVALID_FILE_SIZE`, `UNEXPECTED_FILE_FIELD`, `USER_NOT_DRIVER`, `USER_NOT_FOUND`, `DELIVERY_NOT_FOUND`, `INVALID_ID` (y que no quede ningún archivo huérfano en el disco) |
-| `swagger.test.js` | `GET /api/docs/`, `GET /api/docs.json` | Swagger UI en HTML y especificación OpenAPI con los 24 endpoints | `404 ROUTE_NOT_FOUND` ante un método no definido, y coherencia documentación ↔ comportamiento real |
+| `swagger.test.js` | `GET /api/docs/`, `GET /api/docs.json` | Swagger UI en HTML y especificación OpenAPI con los 25 endpoints | `404 ROUTE_NOT_FOUND` ante un método no definido, y coherencia documentación ↔ comportamiento real |
 
 No se testean los `500` documentados (`INTERNAL_SERVER_ERROR` y `MOCK_SEED_FAILED`, la falla de MongoDB durante el seed) porque exigirían romper la conexión a la base en pleno test.
 
@@ -819,7 +820,7 @@ Ningún test se queda en "responde": todos comprueban **status HTTP + estructura
 
 ### Coherencia con Swagger
 
-Todo lo que se documentó en el Módulo 5 tiene su test: los 24 endpoints, con su respuesta exitosa y sus errores `4xx`, están cubiertos en los archivos por recurso. Además, `swagger.test.js` toma los **ejemplos de error de la especificación** (`/api/docs.json`), hace la petición real y compara que la respuesta sea idéntica. Si la documentación y el comportamiento se separan, el test falla.
+Todo lo que se documentó en el Módulo 5 tiene su test: los 25 endpoints, con su respuesta exitosa y sus errores `4xx`, están cubiertos en los archivos por recurso. Además, `swagger.test.js` toma los **ejemplos de error de la especificación** (`/api/docs.json`), hace la petición real y compara que la respuesta sea idéntica. Si la documentación y el comportamiento se separan, el test falla.
 
 ### Logger en test
 
@@ -965,7 +966,11 @@ npm test
 ### Swagger y health check
 
 - Swagger UI: `http://localhost:8080/api/docs` (JSON en `/api/docs.json`).
-- Health check: `GET http://localhost:8080/api/health` devuelve `status`, `environment`, `uptime` y `timestamp`. No expone variables, URIs ni datos de la base.
+- Health check: `GET http://localhost:8080/api/health` devuelve `status`, `environment`, `database`, `uptime` y `timestamp`. Está documentado en Swagger (tag **Health**). Si MongoDB está conectado responde `200` con `status: ok` y `database: connected`; si no, responde `503` con `status: error` y `database: disconnected`, y Docker marca el contenedor como `unhealthy`. Solo informa el estado de la conexión: no expone variables, URIs ni datos de la base.
+
+```json
+{ "status": "ok", "environment": "production", "database": "connected", "uptime": 123.456, "timestamp": "2026-12-06T15:30:00.000Z" }
+```
 
 ### Docker
 
