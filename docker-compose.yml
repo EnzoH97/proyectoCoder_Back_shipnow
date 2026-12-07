@@ -1,0 +1,41 @@
+# Levanta la API y una MongoDB propia:  docker-compose up --build
+# La API no arranca hasta que MongoDB responde (healthcheck + depends_on).
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  api:
+    build: .
+    image: shipnow-api
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      # dentro de la red de compose, la base se llama por el nombre del servicio
+      MONGODB_URI: mongodb://mongo:27017/shipnow
+      # se puede definir en un archivo .env junto a este archivo; este valor solo sirve para probar
+      JWT_SECRET: ${JWT_SECRET:-cambiar_este_valor_en_produccion}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      CLIENT_URL: ${CLIENT_URL:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - uploads_data:/app/uploads
+      - logs_data:/app/logs
+
+volumes:
+  mongo_data:
+  uploads_data:
+  logs_data:
