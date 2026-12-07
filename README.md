@@ -158,6 +158,7 @@ Copiá `.env.example` a `.env` y completá los valores. El archivo `.env` no se 
 | `JWT_SECRET` | Sí | Secreto de la aplicación |
 | `PORT` | No | Puerto del servidor (por defecto `8080`). Se valida al iniciar |
 | `NODE_ENV` | No | `development`, `test` o `production` (por defecto `development`). Cualquier otro valor hace que la app no arranque. `test` lo define `npm test` |
+| `CLIENT_URL` | No | Origen(es) del frontend permitidos por CORS, separados por coma. Si no se define, se permite cualquier origen |
 | `LOG_LEVEL` | No | Nivel mínimo de log: `fatal`, `error`, `warning`, `info`, `http` o `debug`. Si no se define: `debug` en `development` e `info` en `production` |
 | `UPLOADS_DIR` | No | Carpeta donde se guardan los archivos subidos (por defecto `uploads`). En test siempre se usa `uploads/test` |
 
@@ -946,7 +947,7 @@ Se registran: la carga exitosa y el comprobante asociado a una entrega (`info`),
 | Testing | `.env.test` (copiado de `.env.test.example`) | `npm test` define `NODE_ENV=test` |
 | Producción | `.env.production` (copiado de `.env.production.example`) | `docker run --env-file .env.production` o variables del servicio donde se despliegue |
 
-Variables: `PORT`, `MONGODB_URI` (obligatoria), `NODE_ENV`, `JWT_SECRET` (obligatoria), `LOG_LEVEL` y `UPLOADS_DIR`. La API no usa servicios externos, por eso no hay variables con URLs externas. Al iniciar se validan `MONGODB_URI`, `JWT_SECRET`, `NODE_ENV` y `PORT`: si algo falta o es inválido, la app registra un log `fatal` con el motivo y termina sin arrancar.
+Variables: `PORT`, `MONGODB_URI` (obligatoria), `NODE_ENV`, `JWT_SECRET` (obligatoria), `LOG_LEVEL`, `CLIENT_URL` (origen permitido por CORS) y `UPLOADS_DIR`. La API no usa servicios externos, por eso no hay variables con URLs externas. Al iniciar se validan `MONGODB_URI`, `JWT_SECRET`, `NODE_ENV` y `PORT`: si algo falta o es inválido, la app registra un log `fatal` con el motivo y termina sin arrancar.
 
 ### Correr la API localmente
 
@@ -989,7 +990,7 @@ docker ps   # la columna STATUS muestra (healthy) cuando la API responde
 - **Puerto:** la API escucha en el `8080` (o el valor de `PORT`; si lo cambiás, ajustá también `-p`).
 - **Base de datos:** dentro del contenedor `localhost` no es tu máquina. Usá MongoDB Atlas o, para una Mongo local, `mongodb://host.docker.internal:27017/shipnow`.
 - **Probar:** `http://localhost:8080/api/health`, `http://localhost:8080/api/docs` y `http://localhost:8080/api/users`.
-- **Imagen:** parte de `node:22-alpine`, instala solo dependencias de producción (`npm ci --omit=dev`), copia únicamente `package*.json` y `src`, y corre con el usuario `node` (sin privilegios de administrador).
+- **Imagen:** `Dockerfile` multi-stage sobre `node:22-alpine`: una etapa instala solo las dependencias de producción (`npm ci --omit=dev`) y la etapa final copia ese `node_modules`, `package*.json` y `src`, y corre con el usuario `node` (sin privilegios de administrador).
 
 ### Archivos que no deben subirse al repo ni a la imagen
 
@@ -1022,9 +1023,23 @@ Los uploads en disco son una solución simple para este proyecto; en un desplieg
 | `/api/health` | **Disponible** | Lo necesita el `HEALTHCHECK` de Docker y no expone información sensible. |
 
 
+### Docker Compose (API + MongoDB)
+
+La forma más simple de levantar todo es con `docker-compose.yml`, que incluye la API y una instancia de MongoDB:
+
+```bash
+docker-compose up --build        # o: docker compose up --build
+```
+
+- **Servicios:** `api` (se construye con el `Dockerfile`) y `mongo` (`mongo:7`).
+- **Orden de arranque:** `mongo` tiene un healthcheck (`ping`) y `api` usa `depends_on: condition: service_healthy`, así que la API no inicia hasta que la base está lista.
+- **Variables:** `MONGODB_URI` ya apunta a `mongodb://mongo:27017/shipnow` (la base se llama por el nombre del servicio). `JWT_SECRET`, `LOG_LEVEL`, `CLIENT_URL` y `PORT` se pueden definir en un archivo `.env` junto al compose; si no, se usan valores de prueba.
+- **Datos:** la base, los `uploads` y los `logs` se guardan en volúmenes (`mongo_data`, `uploads_data`, `logs_data`) y sobreviven a `docker-compose down`. Para borrarlos: `docker-compose down -v`.
+- **Probar:** `http://localhost:8080/api/health`, `http://localhost:8080/api/docs` y `http://localhost:8080/api/users`.
+
 ### Verificación del contenedor
 
-La imagen se construye y se prueba automáticamente en GitHub Actions (`.github/workflows/docker.yml`): en cada push construye la imagen, ejecuta el contenedor en modo producción con una MongoDB de prueba y verifica el health check, Swagger, `GET /api/users` y que `/api/logger/test` responda 404. El resultado se ve en la pestaña **Actions** del repositorio.
+La imagen se construye y se prueba automáticamente en GitHub Actions (`.github/workflows/docker.yml`): en cada push construye la imagen, ejecuta el contenedor en modo producción con una MongoDB de prueba y verifica el health check, Swagger, `GET /api/users` y que `/api/logger/test` responda 404. Un segundo job levanta todo con `docker compose up --wait` (API + MongoDB con healthcheck) y repite las pruebas. El resultado se ve en la pestaña **Actions** del repositorio.
 
 ### Verificación realizada
 
