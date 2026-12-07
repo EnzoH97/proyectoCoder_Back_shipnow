@@ -40,6 +40,8 @@ const config = {
     port,
     mongoUri: process.env.MONGODB_URI,
     jwtSecret: process.env.JWT_SECRET,
+    // origen(es) del frontend permitidos por CORS, separados por coma. Sin definir: se permite cualquier origen
+    clientUrls: (process.env.CLIENT_URL || '').split(',').map((url) => url.trim()).filter(Boolean),
     nodeEnv,
     // carpeta donde se guardan los archivos subidos (en test usa otra, para no tocar los de desarrollo)
     uploadsDir: (process.env.UPLOADS_DIR || (nodeEnv === NODE_ENVS.TEST ? 'uploads/test' : 'uploads')).replace(/\\/g, '/'),

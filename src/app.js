@@ -12,7 +12,7 @@ import config from './config/config.js';
 
 const app = express();
 
-app.use(cors());
+app.use(cors(config.clientUrls.length > 0 ? { origin: config.clientUrls } : undefined));
 
 app.get('/api/docs.json', (req, res) => res.json(swaggerSpec));
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
